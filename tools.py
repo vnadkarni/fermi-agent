@@ -10,6 +10,7 @@ import json
 import math
 import operator
 
+from braintrust import traced
 from tavily import TavilyClient
 
 # --- calculate ---------------------------------------------------------------
@@ -32,6 +33,7 @@ FUNCTIONS = {
 }
 
 
+@traced(type="tool")
 def calculate(expression: str) -> float:
     """Work out an arithmetic expression without using eval().
 
@@ -81,6 +83,7 @@ def _evaluate(node: ast.AST) -> float:
 # --- web_search --------------------------------------------------------------
 
 
+@traced(type="tool")
 def web_search(query: str, max_results: int = 5) -> str:
     client = TavilyClient()  # reads TAVILY_API_KEY from the environment
     response = client.search(query, max_results=max_results, include_answer=False)
@@ -94,6 +97,7 @@ def web_search(query: str, max_results: int = 5) -> str:
 # --- submit_estimate ---------------------------------------------------------
 
 
+@traced(type="tool")
 def submit_estimate(**estimate) -> str:
     """Check the final answer. agent.py prints it and ends the loop."""
     if not estimate["low"] <= estimate["estimate"] <= estimate["high"]:
@@ -110,6 +114,7 @@ TOOL_FUNCTIONS = {
 }
 
 
+@traced(type="function")
 def run_tool(name: str, arguments: dict) -> tuple[str, bool]:
     """Run one tool. Returns (result text, whether it failed).
 

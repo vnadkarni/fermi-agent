@@ -15,6 +15,7 @@ import os
 import sys
 
 import anthropic
+from braintrust import auto_instrument, current_span, flush, init_logger, traced
 from dotenv import load_dotenv
 
 from prompts import LAST_CHANCE, NUDGE, SYSTEM_PROMPT
@@ -24,14 +25,20 @@ DEFAULT_MODEL = "claude-sonnet-5-5"
 MAX_ITERATIONS = 15
 
 
+# One span for the whole run. Every other span nests inside it.
+# notrace_io stops it recording its arguments, which include the client and
+# therefore the API key. We log the question and the answer ourselves instead.
+@traced(type="task", notrace_io=True)
 def run_agent(client, model: str, question: str, verbose: bool = False):
     """Run the loop. Returns (estimate or None, input tokens, output tokens)."""
+    current_span().log(input=question, metadata={"model": model})
     messages = [{"role": "user", "content": question}]
     estimate = None
     nudged = False
     input_tokens = output_tokens = 0
 
     for iteration in range(1, MAX_ITERATIONS + 1):
+        current_span().log(metadata={"iterations": iteration})
         if verbose:
             print(f"\n=== Iteration {iteration} ===")
 
@@ -94,6 +101,7 @@ def run_agent(client, model: str, question: str, verbose: bool = False):
         # EXIT: the for loop ran out of iterations without reaching a break.
         print(f"No estimate after {MAX_ITERATIONS} iterations.")
 
+    current_span().log(output=estimate)
     return estimate, input_tokens, output_tokens
 
 
@@ -141,6 +149,11 @@ def main() -> None:
         if not os.getenv(key):
             sys.exit(f"{key} is not set. Add it to your .env file.")
 
+    # Tracing is optional: it is switched on only if there is a Braintrust key.
+    if os.getenv("BRAINTRUST_API_KEY"):
+        init_logger(project="fermi-agent")  # where the spans are sent
+        auto_instrument()  # gives each call to Claude its own span
+
     try:
         estimate, input_tokens, output_tokens = run_agent(
             client=anthropic.Anthropic(),
@@ -150,6 +163,8 @@ def main() -> None:
         )
     except anthropic.APIError as error:
         sys.exit(f"Claude API error: {error}")
+    finally:
+        flush()  # send any spans still waiting, before the program exits
 
     if estimate:
         print_report(estimate)

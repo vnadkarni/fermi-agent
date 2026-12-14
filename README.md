@@ -61,6 +61,22 @@ entire memory.
 | `tests/test_loop.py` | Each path through the loop, using a scripted fake model |
 | `tests/test_calculate.py` | The calculator, including inputs it must reject |
 
+## Tracing (optional)
+
+If `BRAINTRUST_API_KEY` is set in `.env`, each run is sent to the `fermi-agent`
+project in [Braintrust](https://www.braintrust.dev/) as a tree of spans:
+
+```
+run_agent                      the whole run: question, answer, model, iterations
+├── anthropic.messages.create  one per call to Claude, with its token counts
+├── run_tool                   one per tool call
+│   └── web_search / calculate / submit_estimate
+└── ...
+```
+
+This sends everything in the run to Braintrust: the question, the prompts, the
+search results and the answer. With no key, nothing is sent.
+
 ## Tests
 
 ```

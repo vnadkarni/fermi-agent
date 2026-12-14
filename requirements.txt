@@ -1,4 +1,5 @@
 anthropic>=2.20,<3
 tavily-python>=0.8,<1
 python-dotenv>=1.2,<2
+braintrust>=0.57,<1
 pytest
